@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpectoChem | Neural Spectra</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.0.4/3Dmol-min.js"></script>
+
+    <script>
+    MathJax = {
+        tex: {
+            inlineMath: [['$', '$'], ['\\(', '\\)']]
+        }
+    };
+    </script>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <header class="glass-header">
+        <div class="header-content">
+            <div class="header-text">
+                <h1 style="display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+                    <span style="display: flex; align-items: center; gap: 0.5rem;">
+                        SpectoChem 
+                        <span class="ui-tooltip" data-tooltip="Show project info">
+                            <svg onclick="toggleInfoModal()" class="action-icon pulse-icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                        </span>
+                    </span>
+                    <span class="header-light">| Neural Spectra</span>
+                </h1>
+                <p class="subtitle">Wrocław University of Science and Technology (PWr) • 2025-2026</p>
+            </div>
+            <div id="global-visualizer-controls" class="visualizer-top-bar hidden">
+                <div class="active-header">
+                    <h2 id="display-formula" class="ui-tooltip" data-tooltip="Chemical formula of the molecule">Formula</h2>
+                    <span id="display-csd" class="badge ui-tooltip" data-tooltip="Cambridge Structural Database (CSD) identifier">CSD_CODE</span>
+                </div>
+                
+                <div class="visualizer-controls">
+                    <div class="toggle-container ui-tooltip" data-tooltip="Switch between absolute spectrum Intensity and normalized Probability Density Function (PDF)">
+                        <span class="toggle-label">Intensity</span>
+                        <label class="switch">
+                            <input type="checkbox" id="mode-toggle" checked autocomplete="off">
+                            <span class="slider"></span>
+                        </label>
+                        <span class="toggle-label">Normalized (PDF)</span>
+                    </div>
+                    <div class="spectrum-legend">
+                        <div class="legend-item" id="leg-gt" onclick="toggleLock('gt')"><span class="color-dot gt"></span> Ground Truth</div>
+                        <div class="legend-item" id="leg-schnet" onclick="toggleLock('schnet')"><span class="color-dot schnet"></span> SchNet</div>
+                        <div class="legend-item" id="leg-gat" onclick="toggleLock('gat')"><span class="color-dot gat"></span> GAT</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="dashboard initial-state">
+        <aside class="sidebar glass-panel">
+            <div class="sidebar-header">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h2 style="margin: 0;">Molecule Database</h2>
+                    <span class="ui-tooltip" data-tooltip="Select random molecule">
+                        <svg onclick="selectRandomMolecule()" class="action-icon pulse-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><circle cx="15.5" cy="15.5" r="1.5"></circle><circle cx="15.5" cy="8.5" r="1.5"></circle><circle cx="8.5" cy="15.5" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>
+                    </span>
+                </div>
+                <input type="text" id="search-box" placeholder="Search formula or CSD code..." />
+            </div>
+            <ul id="molecule-list" class="molecule-list">
+            </ul>
+        </aside>
+
+        <section class="display-panel" id="main-panel">
+            
+            <div id="empty-state" class="empty-state glass-panel">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <h2>Awaiting Selection</h2>
+                <p>Select a molecule to initialize the neural representation sequence.</p>
+            </div>
+
+            <div id="active-state" class="active-state hidden">
+                <div class="immersive-visualizer">
+                    
+                    <div class="energy-beam" id="energy-beam"></div>
+
+                    <div class="emanation-zone">
+                        
+                        <div class="y-axis">
+                            <span id="y-label-left">PROBABILITY DENSITY</span>
+                        </div>
+
+                        <div class="graph-container">
+                            <div class="canvas-wrapper">
+                                <div id="spectrum-tooltip" class="spectrum-tooltip hidden"></div>
+                                
+                                <div id="y-val-max" class="y-tick tick-top">1.00</div>
+                                <div id="y-val-min" class="y-tick tick-bottom">0.00</div>
+                                <canvas id="spectrum-canvas"></canvas>
+                            </div>
+                            
+                            <div class="wavelength-bar"></div>
+                            
+                            <div class="x-axis-labels">
+                                <div class="x-label" style="width: 37.5%">
+                                    <b>Ultraviolet</b>
+                                    <small>&lt; 400 nm</small>
+                                </div>
+                                <div class="x-label" style="width: 37.5%">
+                                    <b>Visible Light</b>
+                                    <small>400 - 700 nm</small>
+                                </div>
+                                <div class="x-label" style="width: 25%">
+                                    <b>Near-Infrared</b>
+                                    <small>700 nm &lt;</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="molecule-source-container">
+                        <div id="molecule-3d-viewer" class="viewer-3d"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="info-overlay" class="modal-overlay hidden" onclick="toggleInfoModal()"></div>
+    <div id="info-modal" class="info-modal glass-panel hidden">
+        <div class="info-modal-header">
+            <h2 style="font-size: 1.2rem; color: var(--text-main); margin: 0;">About SpectoChem</h2>
+            <span class="ui-tooltip" data-tooltip="Show project info">
+                <svg onclick="toggleInfoModal()" class="action-icon pulse-icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            </span>
+        </div>
+        <div class="info-modal-content" style="display: flex; flex-direction: column; gap: 1.5rem; line-height: 1.6; color: #e2e8f0; font-size: 0.9rem;">
+            <section style="text-align: center; border-bottom: 1px solid rgba(0, 240, 255, 0.15); padding-bottom: 1.25rem;">
+                <p style="font-size: 1rem; margin-bottom: 1rem;">
+                    <strong>SpectoChem</strong> accelerates materials discovery by mapping 3D molecular structures directly to UV-Vis-NIR absorption spectra in milliseconds, bypassing costly quantum-mechanical computations. Developed at the <strong>Wrocław University of Science and Technology (PWr)</strong>.
+                </p>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); max-width: 400px; margin: 0 auto; gap: 1.5rem 1rem; text-align: center; font-weight: 700; color: #00f0ff; font-size: 0.85rem; letter-spacing: 0.05em;">
+                    <div style="line-height: 1.2;">
+                        <span style="display: block;">Nikodem</span>
+                        <span style="display: block;">Świerkowski</span>
+                    </div>
+                    <div style="line-height: 1.2;">
+                        <span style="display: block;">Radosław</span>
+                        <span style="display: block;">Woźniak</span>
+                    </div>
+                    <div style="line-height: 1.2;">
+                        <span style="display: block;">Katsiaryna</span>
+                        <span style="display: block;">Viarenich</span>
+                    </div>
+                    <div style="line-height: 1.2;">
+                        <span style="display: block;">Tymoteusz</span>
+                        <span style="display: block;">Zapała</span>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                    1. Deep Learning Architecture
+                </h3>
+                <p style="margin: 0;">
+                    Traditional TD-DFT methods require hours per compound. We trained four Graph Neural Networks—<strong>SchNet, GAT, GINE, and GCN</strong>—to replace them. While GCN, GINE, and GAT exhibited geometric limitations, <strong>SchNet</strong> achieved state-of-the-art accuracy. This visualizer benchmarks the experimental Ground Truth against the SchNet and GAT models.
+                </p>
+            </section>
+
+            <section style="background: rgba(255, 255, 255, 0.03); border-left: 3px solid #ff0055; padding: 0.75rem 1rem; border-radius: 0 6px 6px 0;">
+                <h3 style="color: #ff0055; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                    2. The tmQMg* Dataset
+                </h3>
+                <p style="margin: 0;">
+                    This framework represents the <strong>first-ever evaluation</strong> of the newly curated <em>tmQMg*</em> benchmark dataset. Models were trained on <strong>74,273 mononuclear transition metal complexes (TMCs)</strong>. We use <strong>gas-phase targets</strong> to capture true geometric structure-property interactions, avoiding heuristic solvent approximations. An isomer-aware split guarantees genuine generalization, and records with anomalies over ~1300 nm are filtered out.
+                </p>
+            </section>
+
+            <section>
+                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                    3. Spectral Reconstruction
+                </h3>
+                <p style="margin: 0 0 0.75rem 0;">
+                    The networks compute 20 regression tasks: 10 predicting vertical excitation energies ($E_k$ in eV) via $E_k\approx1239.84/\lambda_k$, and 10 predicting log-scaled oscillator strengths ($\log_{10}f_k$). Predicted states are mapped to a 5000-bin grid ($x\in[0,12]$ eV) using Gaussian broadening ($\sigma=0.25$ eV):
+                </p>
+                <div style="background: rgba(10, 15, 30, 0.6); padding: 0.75rem; border-radius: 6px; text-align: center; margin-bottom: 0.75rem; border: 1px solid rgba(255,255,255,0.05); font-family: monospace; overflow-x: auto; font-size: clamp(0.7rem, 2.5vw, 0.9rem);">
+                    $$\mathcal{I}(E,f,x)=\sum_{k=1}^{10}f_k\exp\left(-\frac{1}{2}\left(\frac{x-E_k}{\sigma}\right)^2\right)$$
+                </div>
+                <p style="margin: 0 0 0.75rem 0;">
+                    The profile is bounded ($\tau=10^{-8}$) and $L_1$-normalized. Curve alignment is quantified using the Jensen-Shannon Divergence (JSD):
+                </p>
+                <div style="background: rgba(10, 15, 30, 0.6); padding: 0.75rem; border-radius: 6px; text-align: center; border: 1px solid rgba(255,255,255,0.05); font-family: monospace; overflow-x: auto; font-size: clamp(0.7rem, 2.5vw, 0.9rem);">
+                    $$\text{JSD}(P,Q)=\frac{1}{2}\sum_{i=1}^{B}P_i\ln\frac{P_i}{M_i}+\frac{1}{2}\sum_{i=1}^{B}Q_i\ln\frac{Q_i}{M_i}$$
+                </div>
+            </section>
+
+            <section>
+                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                    4. Photocatalytic Screening
+                </h3>
+                <p style="margin: 0;">
+                    SpectoChem acts as a high-throughput filter to isolate catalysts for solar-driven CO2 reduction. It automatically flags compounds meeting two constraints: strong absorption in the peak solar flux ($\lambda\in[350,650]$ nm) and an active transition magnitude ($f>0.01$).
+                </p>
+            </section>
+
+            <section style="border-top: 1px solid rgba(0, 240, 255, 0.15); padding-top: 1.25rem;">
+                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                    5. Practical Utility for Chemists
+                </h3>
+                <p style="margin: 0;">
+                    This tool enables researchers to rapidly screen virtual libraries without costly laboratory synthesis. Using the interactive visualizer, chemists can explore 3D TMC geometries, analyze their predicted spectra in real-time, and cross-reference JSD metrics to build instant intuition for how atomic structure dictates optical properties.
+                </p>
+            </section>
+
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
