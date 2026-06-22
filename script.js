@@ -5,6 +5,12 @@ let animationId = null;
 let revealProgress = 0;
 let revealStartTimestamp = 0;
 let isTouch = false; 
+let globalViewer = null;
+let activeMoleculeId = null;
+
+let currentFilteredData = []; 
+let currentRenderedCount = 0;
+const ITEMS_PER_PAGE = 10;
 
 let mouseX = -1;
 let mouseY = -1;
@@ -25,6 +31,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     
     const leftLabel = document.getElementById('y-label-left');
     leftLabel.textContent = isPdfMode ? "PROBABILITY DENSITY" : "INTENSITY";
+
+    const listElement = document.getElementById('molecule-list');
+    listElement.addEventListener('scroll', function() {
+        
+        if (this.scrollTop + this.clientHeight >= this.scrollHeight - 100) {
+            loadMoreItems();
+        }
+    });
 
     try {
         const response = await fetch('metadata.json');
@@ -55,17 +69,22 @@ document.addEventListener("DOMContentLoaded", async () => {
             return aChunks.length - bChunks.length;
         });
         
-        renderList(moleculeData);
+        currentFilteredData = [...moleculeData];
+        loadMoreItems();
         setupSearch();
     } catch (error) {
         console.error("Error loading metadata:", error);
     }
 
+    let resizeTimeout;
     window.addEventListener('resize', () => {
-        resizeCanvas();
-        syncLayout();
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+            resizeCanvas();
+            syncLayout();
+        }, 50);
     });
-    
+
     toggle.addEventListener('change', (e) => {
         isPdfMode = e.target.checked;
         const topTick = document.getElementById('y-val-max');
@@ -131,34 +150,141 @@ document.addEventListener("DOMContentLoaded", async () => {
         
         setTimeout(() => { isTouch = false; }, 50);
     });
+    
+
+    
+    if (window.matchMedia("(max-width: 850px)").matches) {
+        let tooltipTimeout = null;
+        let holdActive = false;
+
+        const clearAllTooltips = () => {
+            document.querySelectorAll('.ui-tooltip.mobile-visible').forEach(t => t.classList.remove('mobile-visible'));
+        };
+
+        document.querySelectorAll('.ui-tooltip').forEach(el => {
+            let startX = 0, startY = 0;
+
+            
+            el.addEventListener('touchstart', (e) => {
+                const touch = e.touches[0];
+                startX = touch.clientX; 
+                startY = touch.clientY;
+                holdActive = false;
+
+                
+                const isHoldTarget = e.target.closest('.action-icon') || e.target.closest('.pulse-icon') || e.target.closest('.switch') || el.classList.contains('action-icon');
+
+                clearAllTooltips();
+
+                if (isHoldTarget) {
+                    
+                    tooltipTimeout = setTimeout(() => {
+                        holdActive = true;
+                        el.classList.add('mobile-visible');
+                    }, 400); 
+                }
+            }, { passive: true });
+
+            
+            el.addEventListener('touchmove', (e) => {
+                if (!tooltipTimeout) return;
+                const touch = e.touches[0];
+                if (Math.abs(touch.clientX - startX) > 15 || Math.abs(touch.clientY - startY) > 15) {
+                    clearTimeout(tooltipTimeout);
+                    holdActive = false;
+                }
+            }, { passive: true });
+
+            
+            el.addEventListener('touchend', (e) => {
+                clearTimeout(tooltipTimeout);
+
+                const isHoldTarget = e.target.closest('.action-icon') || e.target.closest('.pulse-icon') || e.target.closest('.switch') || el.classList.contains('action-icon');
+
+                if (isHoldTarget) {
+                    if (holdActive) {
+                        
+                        setTimeout(() => el.classList.remove('mobile-visible'), 1500);
+                    }
+                } else {
+                    
+                    
+                    if (Math.abs(e.changedTouches[0].clientX - startX) < 15 && Math.abs(e.changedTouches[0].clientY - startY) < 15) {
+                        el.classList.add('mobile-visible');
+                        setTimeout(() => el.classList.remove('mobile-visible'), 2000);
+                    }
+                }
+            });
+
+            
+            
+            el.addEventListener('click', (e) => {
+                if (holdActive) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.stopImmediatePropagation();
+                }
+            }, true); 
+        });
+
+        
+        document.addEventListener('touchstart', (e) => {
+            if (!e.target.closest('.ui-tooltip')) {
+                clearAllTooltips();
+            }
+        }, { passive: true });
+    }
 });
 
 
 function selectRandomMolecule() {
     if (!moleculeData || moleculeData.length === 0) return;
+    
+    
     const randomIndex = Math.floor(Math.random() * moleculeData.length);
     const randomMol = moleculeData[randomIndex];
     
     
-    const listItems = document.querySelectorAll('.molecule-list li');
-    let targetElement = null;
-    listItems.forEach(li => {
-        if (li.getAttribute('onclick').includes(`'${randomMol.id}'`)) {
-            targetElement = li;
-        }
-    });
+    selectMolecule(randomMol.id, null);
 
-    if (targetElement) {
-        targetElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        selectMolecule(randomMol.id, targetElement);
+    
+    
+    const searchBox = document.getElementById('search-box');
+    if (searchBox) {
+        searchBox.value = randomMol.id; 
+        
+        
+        searchBox.dispatchEvent(new Event('input')); 
+        
+        
+        setTimeout(() => {
+            const renderedItem = document.getElementById(`mol-${randomMol.id}`);
+            if (renderedItem) {
+                document.querySelectorAll('.molecule-list li').forEach(li => li.classList.remove('active'));
+                renderedItem.classList.add('active');
+            }
+        }, 50); 
     }
 }
 
 function toggleInfoModal() {
     const modal = document.getElementById('info-modal');
     const overlay = document.getElementById('info-overlay');
+    
     modal.classList.toggle('hidden');
     overlay.classList.toggle('hidden');
+
+    
+    if (!modal.classList.contains('hidden')) {
+        
+        modal.scrollTop = 0; 
+        
+        
+        const modalContent = modal.querySelector('.info-modal-content');
+        if (modalContent) {
+            modalContent.scrollTop = 0;
+        }
+    }
 }
 
 
@@ -169,21 +295,58 @@ function toggleLock(key) {
 
 function setupSearch() {
     const searchBox = document.getElementById('search-box');
-    searchBox.addEventListener('input', (e) => {
-        const query = e.target.value.toLowerCase();
-        const filteredData = moleculeData.filter(m => 
+    const clearBtn = document.getElementById('clear-search');
+    
+    const performSearch = (query) => {
+        currentFilteredData = moleculeData.filter(m => 
             m.ascii.toLowerCase().includes(query) || 
             m.unicode.toLowerCase().includes(query) || 
             m.id.toLowerCase().includes(query)
         );
-        renderList(filteredData);
+        
+        currentRenderedCount = 0;
+        const listElement = document.getElementById('molecule-list');
+        listElement.innerHTML = ''; 
+        
+        if (currentFilteredData.length === 0) {
+            
+            listElement.innerHTML = '<li style="justify-content: center; color: var(--text-muted); cursor: default; hover: none;">No molecules found.</li>';
+        } else {
+            loadMoreItems();
+        }
+    };
+
+    searchBox.addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase();
+        
+        
+        if (query.length > 0) {
+            clearBtn.classList.remove('hidden');
+        } else {
+            clearBtn.classList.add('hidden');
+        }
+        
+        performSearch(query);
+    });
+
+    
+    clearBtn.addEventListener('click', () => {
+        searchBox.value = '';
+        clearBtn.classList.add('hidden');
+        performSearch('');
+        
     });
 }
 
-function renderList(dataToRender) {
+function loadMoreItems() {
     const listElement = document.getElementById('molecule-list');
-    listElement.innerHTML = dataToRender.map(m => `
-        <li onclick="selectMolecule('${m.id}', this)">
+    
+    
+    const nextBatch = currentFilteredData.slice(currentRenderedCount, currentRenderedCount + ITEMS_PER_PAGE);
+    if (nextBatch.length === 0) return; 
+
+    const html = nextBatch.map(m => `
+        <li onclick="selectMolecule('${m.id}', this)" id="mol-${m.id}">
             <div class="mol-info">
                 <span class="formula">${m.unicode}</span>
                 <span class="csd">(${m.id})</span>
@@ -191,6 +354,9 @@ function renderList(dataToRender) {
             <img src="molecules/${m.id}.svg" class="mol-thumb" alt="${m.unicode}" loading="lazy" onerror="this.style.display='none'"/>
         </li>
     `).join('');
+
+    listElement.insertAdjacentHTML('beforeend', html);
+    currentRenderedCount += nextBatch.length;
 }
 
 function syncLayout() {
@@ -209,6 +375,8 @@ function syncLayout() {
         
         yAxis.style.top = topY + 'px';
         yAxis.style.height = (bottomY - topY) + 'px';
+
+        yAxis.style.opacity = '1';
     }
 
     const wBar = document.querySelector('.wavelength-bar');
@@ -230,13 +398,34 @@ function syncLayout() {
     beam.style.height = Math.max(0, heightCalc) + 'px'; 
 }
 
+
 async function selectMolecule(id, element) {
+    
+    
+    if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+    }
+
+    
+    const canvas = document.getElementById('spectrum-canvas');
+    if (canvas) {
+        const ctx = canvas.getContext('2d');
+        
+        ctx.clearRect(0, 0, canvas.width * 2, canvas.height * 2);
+    }
+
+    
+    activeMoleculeId = id; 
+    const currentFetchId = id; 
+
     document.querySelectorAll('.molecule-list li').forEach(li => li.classList.remove('active'));
     if (element) element.classList.add('active');
 
     const mol = moleculeData.find(m => m.id === id);
     if (!mol) return;
 
+    
     currentMolMetadata = globalMetadata[id]; 
 
     const dashboard = document.querySelector('.dashboard');
@@ -252,16 +441,32 @@ async function selectMolecule(id, element) {
     document.getElementById('display-formula').textContent = mol.unicode;
     document.getElementById('display-csd').textContent = mol.id;
     
+    
     lockedIndex = -1; 
+    hoveredIndex = -1;
+    mouseX = -1;
+    mouseY = -1;
+    isTouch = false;
+    const tooltip = document.getElementById('spectrum-tooltip');
+    if (tooltip) tooltip.classList.add('hidden');
+
+    
+    
+    const spectrumFetchPromise = fetch(`spectrums/${id}.bin`);
+
+    
+    
     render3DMolecule(mol.molblock); 
     
-    revealProgress = 0; 
-    revealStartTimestamp = performance.now();
-    
     try {
-        const response = await fetch(`spectrums/${id}.bin`);
+        
+        
+        const response = await spectrumFetchPromise;
         if (!response.ok) throw new Error("Failed to load spectrum binary array.");
         const buffer = await response.arrayBuffer();
+
+        
+        if (activeMoleculeId !== currentFetchId) return; 
         
         const extract = (idx) => new Float32Array(buffer, idx * 5000 * 4, 5000);
         
@@ -281,10 +486,23 @@ async function selectMolecule(id, element) {
 
         overallMax = Math.max(spectraData.gt.max, spectraData.schnet.max, spectraData.gat.max);
         
+        Object.keys(spectraData).forEach(key => {
+            spectraData[key].currentScale = isPdfMode 
+                ? (1.0 / spectraData[key].max) 
+                : (1.0 / overallMax);
+        });
+
         const topTick = document.getElementById('y-val-max');
         topTick.textContent = isPdfMode ? "1.00" : overallMax.toFixed(2);
 
         resizeCanvas();
+
+        
+        
+        revealProgress = 0; 
+        revealStartTimestamp = null; 
+        
+                
         startSpectrumAnimation();
         
         const isPortrait = window.matchMedia("(max-width: 768px) and (orientation: portrait)").matches;
@@ -298,13 +516,17 @@ async function selectMolecule(id, element) {
 
 function render3DMolecule(molblock) {
     const viewerElement = document.getElementById('molecule-3d-viewer');
-    viewerElement.innerHTML = ''; 
     if(!molblock) return;
 
-    let viewer = $3Dmol.createViewer(viewerElement);
-    viewer.setBackgroundColor(0x000000, 0);
+    
+    if (!globalViewer) {
+        globalViewer = $3Dmol.createViewer(viewerElement);
+        globalViewer.setBackgroundColor(0x000000, 0);
+    } else {
+        globalViewer.clear();
+    }
 
-    viewer.addModel(molblock, "sdf");
+    globalViewer.addModel(molblock, "sdf");
     
     const colorC = "#4b5563"; 
     const colorO = "#ff0055"; 
@@ -312,22 +534,20 @@ function render3DMolecule(molblock) {
     const colorH = "#64748b"; 
     const colorOther = "#ef4444";
 
-    viewer.setStyle({elem: "C"}, {stick: {radius: 0.18, color: colorC}, sphere: {radius: 0.4, color: colorC}});
-    viewer.setStyle({elem: "O"}, {stick: {radius: 0.18, color: colorO}, sphere: {radius: 0.4, color: colorO}});
-    viewer.setStyle({elem: "N"}, {stick: {radius: 0.18, color: colorN}, sphere: {radius: 0.4, color: colorN}});
-    viewer.setStyle({elem: "H"}, {stick: {radius: 0.1}, sphere: {radius: 0.25, color: colorH}});
-    viewer.setStyle({not: {elem: ["C", "O", "N", "H"]}}, {stick: {radius: 0.18, color: colorOther}, sphere: {radius: 0.4, color: colorOther}});
+    
+    globalViewer.setStyle({elem: "C"}, {stick: {radius: 0.18, color: colorC}, sphere: {radius: 0.4, color: colorC}});
+    globalViewer.setStyle({elem: "O"}, {stick: {radius: 0.18, color: colorO}, sphere: {radius: 0.4, color: colorO}});
+    globalViewer.setStyle({elem: "N"}, {stick: {radius: 0.18, color: colorN}, sphere: {radius: 0.4, color: colorN}});
+    globalViewer.setStyle({elem: "H"}, {stick: {radius: 0.1}, sphere: {radius: 0.25, color: colorH}});
+    globalViewer.setStyle({not: {elem: ["C", "O", "N", "H"]}}, {stick: {radius: 0.18, color: colorOther}, sphere: {radius: 0.4, color: colorOther}});
 
-    viewer.addSurface($3Dmol.SurfaceType.VDW, {
-        opacity: 0.15,
-        color: "#00f0ff" 
-    });
+    const isMobile = window.matchMedia("(max-width: 768px)").matches;
 
-    viewer.addPropertyLabels("elem", {
+    globalViewer.addPropertyLabels("elem", {
         not: { elem: ["C", "H"] }
     }, {
         font: "sans-serif",
-        fontSize: 13,
+        fontSize: isMobile ? 8 : 13, 
         fontColor: "#ffffff",
         fontOpacity: 1,
         borderThickness: 1,
@@ -337,11 +557,11 @@ function render3DMolecule(molblock) {
         borderRadius: 4,
         alignment: "center"
     });
-    
-    viewer.zoomTo();
-    viewer.zoom(1.5);
-    viewer.spin("y", 0.5);
-    viewer.render();
+
+    globalViewer.zoomTo();
+    globalViewer.zoom(1.5);
+    globalViewer.spin("y", 0.5);
+    globalViewer.render();
 
     setTimeout(syncLayout, 150); 
 }
@@ -362,15 +582,40 @@ function hexToRgba(hex, alpha) {
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+
 function startSpectrumAnimation() {
-    if (animationId) cancelAnimationFrame(animationId);
+    if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+    }
     
+    
+    const wobbleConfig = {
+        throttleFrames: 2,   
+        pixelStep: 1,        
+        timeSpeed: 0.00075,  
+        waveLength: 0.05,    
+        amplitude: 1.5,      
+        threshold: 0.005,     
+        fadeRange: 0.02      
+    };
+
+    
+    
+    let frameCounter = 0;
+    let cachedTime = 0;
+
     const canvas = document.getElementById('spectrum-canvas');
     const ctx = canvas.getContext('2d');
     const points = 5000; 
     let time = 0;
 
     function draw(timestamp) {
+        
+        frameCounter++; 
+
+        if (!revealStartTimestamp) revealStartTimestamp = timestamp;
+
         const width = canvas.width / (window.devicePixelRatio || 1);
         const height = canvas.height / (window.devicePixelRatio || 1);
         ctx.clearRect(0, 0, width, height);
@@ -378,7 +623,7 @@ function startSpectrumAnimation() {
 
         let elapsed = timestamp - revealStartTimestamp;
         revealProgress = Math.min(elapsed / 1200, 1.0);
-        
+
         let easeY = 1 - Math.pow(1 - revealProgress, 3); 
         let easeX = 1 - Math.pow(1 - revealProgress, 4); 
 
@@ -413,6 +658,13 @@ function startSpectrumAnimation() {
             return 0; 
         };
 
+        const getWobbleOffset = (val, currentX) => {
+            if (val <= wobbleConfig.threshold) return 0;
+            
+            const intensity = Math.min(1, (val - wobbleConfig.threshold) / wobbleConfig.fadeRange);
+            return Math.sin(cachedTime + (currentX * wobbleConfig.waveLength)) * (wobbleConfig.amplitude * intensity);
+        };
+
         hoveredIndex = -1;
         let closestDist = Infinity;
         const keys = ['gat', 'schnet', 'gt'];
@@ -424,9 +676,16 @@ function startSpectrumAnimation() {
                 const scale = spectraData[key].currentScale;
                 
                 const val = getValAtX(mouseX, data);
-                const targetY = height - (val * scale * graphHeight);
-                const dist = Math.abs(mouseY - targetY);
                 
+                const targetY = height - (val * scale * graphHeight);
+                let actualY = height - ((height - targetY) * easeY);
+                
+                
+                if (val > wobbleConfig.threshold) {
+                    actualY += getWobbleOffset(val, mouseX);
+                }
+
+                const dist = Math.abs(mouseY - actualY);
                 if (dist < 40 && dist < closestDist) {
                     closestDist = dist;
                     hoveredIndex = key;
@@ -436,7 +695,7 @@ function startSpectrumAnimation() {
 
         const activeFocus = lockedIndex !== -1 ? lockedIndex : hoveredIndex;
 
-        const drawLine = (key, wobbleSpeed, wobbleAmp, isGT) => {
+        const drawLine = (key, isGT) => {
             const data = spectraData[key].base;
             if (!data) return;
             const scale = spectraData[key].currentScale;
@@ -446,6 +705,12 @@ function startSpectrumAnimation() {
             if (activeFocus !== -1 && activeFocus !== key) lineOpacity *= 0.3; 
             if (activeFocus === key) lineOpacity = 1.0; 
 
+            const isMobile = window.matchMedia("(max-width: 768px)").matches || 
+                            window.matchMedia("(max-width: 850px) and (orientation: landscape)").matches;
+
+            const glowOpacityModifier = isMobile ? 0.4 : 0.5; 
+            const blurRadius = isMobile ? '10px' : '13px'; 
+
             let lineGradient = ctx.createLinearGradient(0, 0, width, 0);
             lineGradient.addColorStop(0, hexToRgba(baseColor, 0)); 
             lineGradient.addColorStop(0.05, hexToRgba(baseColor, lineOpacity)); 
@@ -454,22 +719,34 @@ function startSpectrumAnimation() {
 
             let glowGradient = ctx.createLinearGradient(0, 0, width, 0);
             glowGradient.addColorStop(0, hexToRgba('#8a2be2', 0));
-            glowGradient.addColorStop(0.05, hexToRgba('#8a2be2', lineOpacity * 0.5)); 
-            glowGradient.addColorStop(0.375, hexToRgba('#4a00e0', lineOpacity * 0.5)); 
-            glowGradient.addColorStop(0.56, hexToRgba('#00ff00', lineOpacity * 0.5));  
-            glowGradient.addColorStop(0.75, hexToRgba('#ff0000', lineOpacity * 0.5));  
-            glowGradient.addColorStop(0.95, hexToRgba('#660000', lineOpacity * 0.5)); 
+            glowGradient.addColorStop(0.05, hexToRgba('#8a2be2', lineOpacity * glowOpacityModifier)); 
+            glowGradient.addColorStop(0.375, hexToRgba('#4a00e0', lineOpacity * glowOpacityModifier)); 
+            glowGradient.addColorStop(0.56, hexToRgba('#00ff00', lineOpacity * glowOpacityModifier));  
+            glowGradient.addColorStop(0.75, hexToRgba('#ff0000', lineOpacity * glowOpacityModifier));  
+            glowGradient.addColorStop(0.95, hexToRgba('#660000', lineOpacity * glowOpacityModifier)); 
             glowGradient.addColorStop(1, hexToRgba('#660000', 0));
 
             const buildPath = () => {
                 ctx.beginPath();
                 let firstPoint = true;
-                for (let x = 0; x <= width * easeX; x += 2) {
+                
+                
+                if (frameCounter % wobbleConfig.throttleFrames === 0) {
+                    cachedTime = Date.now() * wobbleConfig.timeSpeed; 
+                }
+                
+                const endX = width * easeX;
+
+                
+                for (let x = 0; x <= endX; x += wobbleConfig.pixelStep) {
                     const val = getValAtX(x, data);
-                    const wobble = Math.sin((x/50) * 0.05 + time * wobbleSpeed) * wobbleAmp * easeY;
                     const targetY = height - (val * scale * graphHeight);
-                    const y = height - ((height - targetY) * easeY) + wobble; 
+                    let y = height - ((height - targetY) * easeY); 
                     
+                    if (val > wobbleConfig.threshold) {
+                        y += getWobbleOffset(val, x);
+                    }
+
                     if (firstPoint) {
                         ctx.moveTo(x, y);
                         firstPoint = false;
@@ -477,37 +754,59 @@ function startSpectrumAnimation() {
                         ctx.lineTo(x, y);
                     }
                 }
+                
+                
+                if (endX % wobbleConfig.pixelStep !== 0) {
+                    const finalVal = getValAtX(endX, data);
+                    const finalTargetY = height - (finalVal * scale * graphHeight);
+                    let finalY = height - ((height - finalTargetY) * easeY);
+                    if (finalVal > wobbleConfig.threshold) {
+                        finalY += getWobbleOffset(finalVal, endX);
+                    }
+                    ctx.lineTo(endX, finalY);
+                }
             };
 
             buildPath();
             ctx.save();
             ctx.strokeStyle = glowGradient;
-            ctx.lineWidth = 16;
-            ctx.filter = 'blur(13px)';
-            ctx.stroke();
+            
+            if (isMobile) {
+                ctx.lineWidth = 12;
+                ctx.globalAlpha = 0.3;
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+            } else {
+                ctx.lineWidth = 16; 
+                ctx.filter = `blur(${blurRadius})`;
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+            }
             ctx.restore();
 
             buildPath();
             ctx.save();
             ctx.strokeStyle = lineGradient;
-            ctx.lineWidth = isGT ? 5.5 : 5.5; 
+            ctx.lineWidth = isMobile ? 2.2 : 5.5; 
+            
             if (isGT) {
                 ctx.setLineDash([12, 10]);
                 ctx.lineCap = 'round';
             }
+            ctx.lineJoin = 'round';
             ctx.stroke();
             ctx.restore();
-
+            
             const legItem = document.getElementById(`leg-${key}`);
             if (legItem) {
                 legItem.style.opacity = (activeFocus === -1 || activeFocus === key) ? '1' : '0.4';
                 legItem.style.fontWeight = (activeFocus === key) ? '700' : '400';
             }
         };
-
-        drawLine('gat', 1.5, 3, false);
-        drawLine('schnet', 1.2, 2, false);
-        drawLine('gt', 0.8, 1, true); 
+        
+        drawLine('gat', false);
+        drawLine('schnet', false);
+        drawLine('gt', true); 
 
         const tooltip = document.getElementById('spectrum-tooltip');
         if (activeFocus !== -1 && mouseX > 0 && mouseY > 0 && currentMolMetadata) {
@@ -517,7 +816,14 @@ function startSpectrumAnimation() {
             
             const nm = 100 + (mouseX / width) * 800;
             const val = getValAtX(mouseX, data);
+            
+            
             const targetY = height - (val * scale * graphHeight);
+            let actualY = height - ((height - targetY) * easeY);
+            
+            if (val > wobbleConfig.threshold) {
+                actualY += getWobbleOffset(val, mouseX);
+            }
             
             const roundedNm = Math.round(nm);
             
@@ -526,19 +832,21 @@ function startSpectrumAnimation() {
             else if (roundedNm > 700) rangeLabel = "NIR";
             
             ctx.beginPath();
-            ctx.moveTo(mouseX, targetY);
+            ctx.moveTo(mouseX, actualY);
             ctx.lineTo(mouseX, height);
             ctx.strokeStyle = hexToRgba(modelColor, 0.8);
             ctx.lineWidth = 1.5;
             ctx.setLineDash([]); 
+            ctx.lineJoin = 'round';
             ctx.stroke();
             
             ctx.beginPath();
-            ctx.moveTo(0, targetY);
-            ctx.lineTo(mouseX, targetY);
+            ctx.moveTo(0, actualY);
+            ctx.lineTo(mouseX, actualY);
             ctx.strokeStyle = hexToRgba(modelColor, 0.8);
             ctx.lineWidth = 1.5; 
             ctx.setLineDash([]); 
+            ctx.lineJoin = 'round';
             ctx.stroke();
 
             const modelNames = { gt: "Ground Truth", schnet: "SchNet", gat: "GAT" };
@@ -569,6 +877,7 @@ function startSpectrumAnimation() {
             const ttRect = tooltip.getBoundingClientRect();
 
             if (!isTouch) {
+                
                 let offsetX = 15;
                 let offsetY = -15;
                 
@@ -579,26 +888,30 @@ function startSpectrumAnimation() {
                 tooltip.style.top = mouseY + 'px';
                 tooltip.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
             } else {
-                if (window.matchMedia("(orientation: portrait)").matches) {
-                    const padding = 10;
-                    
-                    let idealLeft = mouseX - (ttRect.width / 2);
-                    
-                    let maxLeft = width - ttRect.width - padding;
-                    
-                    
-                    let safeLeft = Math.max(padding, Math.min(idealLeft, maxLeft));
-                    
-                    tooltip.style.left = safeLeft + 'px';
-                    tooltip.style.top = mouseY + 'px';
-                    
-                    tooltip.style.transform = 'translate(0px, -110%)';
-                } else {
-                    
-                    tooltip.style.left = mouseX + 'px';
-                    tooltip.style.top = (mouseY - 60) + 'px';
-                    tooltip.style.transform = 'translate(-50%, -100%)';
+                
+                const padding = 10;
+                
+                
+                let idealLeft = mouseX - (ttRect.width / 2);
+                
+                
+                let maxLeft = width - ttRect.width - padding;
+                
+                
+                let safeLeft = Math.max(padding, Math.min(idealLeft, maxLeft));
+                
+                
+                let safeTop = mouseY - ttRect.height - 25; 
+                
+                
+                if (safeTop < padding) {
+                    safeTop = mouseY + 25;
                 }
+                
+                
+                tooltip.style.left = safeLeft + 'px';
+                tooltip.style.top = safeTop + 'px';
+                tooltip.style.transform = 'none';
             }
         } else {
             tooltip.classList.add('hidden');
@@ -607,5 +920,6 @@ function startSpectrumAnimation() {
         animationId = requestAnimationFrame(draw);
     }
     
-    requestAnimationFrame(draw);
+    
+    animationId = requestAnimationFrame(draw);    
 }

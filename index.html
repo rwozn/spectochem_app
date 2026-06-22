@@ -18,18 +18,19 @@
     <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
+    <div class="app-viewport">
     <header class="glass-header">
         <div class="header-content">
             <div class="header-text">
                 <h1 style="display: flex; align-items: center; gap: 0.5rem; margin: 0;">
                     <span style="display: flex; align-items: center; gap: 0.5rem;">
-                        SpectoChem 
-                        <span class="ui-tooltip" data-tooltip="Show project info">
+                        <span class="rainbow-wave-text">SpectoChem</span> 
+                        <span class="ui-tooltip" data-tooltip="About SpectoChem">
                             <svg onclick="toggleInfoModal()" class="action-icon pulse-icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
                         </span>
                     </span>
                     <span class="header-light">| Neural Spectra</span>
-                </h1>
+                </h1> 
                 <p class="subtitle">Wrocław University of Science and Technology (PWr) • 2025-2026</p>
             </div>
             <div id="global-visualizer-controls" class="visualizer-top-bar hidden">
@@ -45,7 +46,7 @@
                             <input type="checkbox" id="mode-toggle" checked autocomplete="off">
                             <span class="slider"></span>
                         </label>
-                        <span class="toggle-label">Normalized (PDF)</span>
+                        <span class="toggle-label">Shape (PDF)</span>
                     </div>
                     <div class="spectrum-legend">
                         <div class="legend-item" id="leg-gt" onclick="toggleLock('gt')"><span class="color-dot gt"></span> Ground Truth</div>
@@ -66,7 +67,11 @@
                         <svg onclick="selectRandomMolecule()" class="action-icon pulse-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><circle cx="15.5" cy="15.5" r="1.5"></circle><circle cx="15.5" cy="8.5" r="1.5"></circle><circle cx="8.5" cy="15.5" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>
                     </span>
                 </div>
-                <input type="text" id="search-box" placeholder="Search formula or CSD code..." />
+                <div style="position: relative; display: flex; align-items: center; width: 100%;">
+                    <input type="text" id="search-box" placeholder="Search chemical formula or CSD code..." autocomplete="off" style="width: 100%; padding-right: 40px; box-sizing: border-box; min-width: 0;">
+                    
+                    <span id="clear-search" class="hidden" style="position: absolute; right: 8px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; width: 30px; color: rgba(239, 68, 68, 0.6); cursor: pointer; font-size: 170%; padding-bottom: 2px;">&times;</span>
+                </div>
             </div>
             <ul id="molecule-list" class="molecule-list">
             </ul>
@@ -76,8 +81,8 @@
             
             <div id="empty-state" class="empty-state glass-panel">
                 <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                <h2>Awaiting Selection</h2>
-                <p>Select a molecule to initialize the neural representation sequence.</p>
+                <h2>No molecule selected</h2>
+                <p>Select a compound to analyze the computed and experimental absorption spectra and 3D structure.</p>
             </div>
 
             <div id="active-state" class="active-state hidden">
@@ -131,16 +136,19 @@
     <div id="info-modal" class="info-modal glass-panel hidden">
         <div class="info-modal-header">
             <h2 style="font-size: 1.2rem; color: var(--text-main); margin: 0;">About SpectoChem</h2>
-            <span class="ui-tooltip" data-tooltip="Show project info">
+            <span class="ui-tooltip" data-tooltip="About SpectoChem">
                 <svg onclick="toggleInfoModal()" class="action-icon pulse-icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             </span>
         </div>
+
+
         <div class="info-modal-content" style="display: flex; flex-direction: column; gap: 1.5rem; line-height: 1.6; color: #e2e8f0; font-size: 0.9rem;">
+            
             <section style="text-align: center; border-bottom: 1px solid rgba(0, 240, 255, 0.15); padding-bottom: 1.25rem;">
                 <p style="font-size: 1rem; margin-bottom: 1rem;">
-                    <strong>SpectoChem</strong> accelerates materials discovery by mapping 3D molecular structures directly to UV-Vis-NIR absorption spectra in milliseconds, bypassing costly quantum-mechanical computations. Developed at the <strong>Wrocław University of Science and Technology (PWr)</strong>.
+                    <strong>SpectoChem</strong> accelerates materials discovery by predicting UV-Vis-NIR absorption spectra from 3D molecular structures in milliseconds, bypassing the immense time and resource costs of both physical synthesis and quantum-mechanical computations. Developed at the <strong>Wrocław University of Science and Technology (PWr)</strong>.
                 </p>
-                <div style="display: grid; grid-template-columns: repeat(2, 1fr); max-width: 400px; margin: 0 auto; gap: 1.5rem 1rem; text-align: center; font-weight: 700; color: #00f0ff; font-size: 0.85rem; letter-spacing: 0.05em;">
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); max-width: 400px; margin: 0 auto; gap: 1.5rem 1rem; text-align: center; font-weight: 700; color: #ff0055; font-size: 1.1rem; letter-spacing: 0.05em;">
                     <div style="line-height: 1.2;">
                         <span style="display: block;">Nikodem</span>
                         <span style="display: block;">Świerkowski</span>
@@ -161,62 +169,103 @@
             </section>
 
             <section>
-                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
-                    1. Deep Learning Architecture
+                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; letter-spacing: 0.05em;">
+                    The physical meaning of the spectra
                 </h3>
                 <p style="margin: 0;">
-                    Traditional TD-DFT methods require hours per compound. We trained four Graph Neural Networks—<strong>SchNet, GAT, GINE, and GCN</strong>—to replace them. While GCN, GINE, and GAT exhibited geometric limitations, <strong>SchNet</strong> achieved state-of-the-art accuracy. This visualizer benchmarks the experimental Ground Truth against the SchNet and GAT models.
+                    An absorption spectrum is a molecule's optical fingerprint, showing which photon wavelengths excite its electrons. We focus on finding novel photocatalysts—compounds that absorb strongly in the visible light range. These catalysts capture solar energy to drive reactions like atmospheric CO$_2$ reduction, helping mitigate global warming.
+                </p>
+            </section>
+
+            <section>
+                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; letter-spacing: 0.05em;">
+                    Deep learning architecture and spectral reconstruction
+                </h3>
+                <p style="margin: 0 0 0.75rem 0;">
+                    Standard Time-Dependent Density Functional Theory (TD-DFT) <a onclick="document.getElementById('ref-1').scrollIntoView({behavior: 'smooth'})" style="cursor: pointer; color: #00f0ff; font-weight: 600;">[1]</a> requires hours of computation per compound. We bypass this by training Graph Neural Networks (GNNs)—SchNet <a onclick="document.getElementById('ref-7').scrollIntoView({behavior: 'smooth'})" style="cursor: pointer; color: #00f0ff; font-weight: 600;">[7]</a>, GAT <a onclick="document.getElementById('ref-8').scrollIntoView({behavior: 'smooth'})" style="cursor: pointer; color: #00f0ff; font-weight: 600;">[8]</a>, GINE <a onclick="document.getElementById('ref-3').scrollIntoView({behavior: 'smooth'})" style="cursor: pointer; color: #00f0ff; font-weight: 600;">[3]</a>, and GCN <a onclick="document.getElementById('ref-4').scrollIntoView({behavior: 'smooth'})" style="cursor: pointer; color: #00f0ff; font-weight: 600;">[4]</a>—on 74,273 mononuclear transition metal complexes (TMCs). This is the first evaluation of the newly curated tmQMg* dataset <a onclick="document.getElementById('ref-5').scrollIntoView({behavior: 'smooth'})" style="cursor: pointer; color: #00f0ff; font-weight: 600;">[5]</a>. While we benchmarked four architectures, this dashboard shows only SchNet and GAT. SchNet achieved state-of-the-art accuracy, while the others lacked the necessary expressive power and performed worse. GAT is included only as a baseline comparison.
+                </p>
+                <p style="margin: 0 0 0.75rem 0;">
+                    The networks compute 20 regression tasks: 10 vertical excitation energies ($E_k \in \mathbb{R}^+$, in eV) converted via $E_k \approx 1239.84/\lambda_k$, and 10 log-scaled oscillator strengths ($\log_{10}f_k \in \mathbb{R}$). These discrete transitions—both predicted and ground-truth—are projected onto a 5000-bin grid ($x \in [0,12]\text{ eV}$) using Gaussian broadening ($\sigma = 0.25\text{ eV}$) to generate the continuous spectrum $\mathcal{I}(x)$:
+                </p>
+                <div style="background: rgba(10, 15, 30, 0.6); padding: 0.75rem; border-radius: 6px; text-align: center; margin-bottom: 0.75rem; border: 1px solid rgba(255,255,255,0.05); font-family: monospace; overflow-x: auto; font-size: clamp(0.7rem, 2.5vw, 0.9rem);">
+                    $$\mathcal{I}(x)=\sum_{k=1}^{10}f_k\exp\left(-\frac{1}{2}\left(\frac{x-E_k}{\sigma}\right)^2\right)$$
+                </div>
+                <p style="margin: 0 0 0.75rem 0;">
+                    To measure how well the predicted shape ($P$) matches the experimental ground truth ($Q$), we use the Jensen-Shannon Divergence (JSD) <a onclick="document.getElementById('ref-6').scrollIntoView({behavior: 'smooth'})" style="cursor: pointer; color: #00f0ff; font-weight: 600;">[6]</a>. $P_i, Q_i \in [0,1]$ are the normalized probability densities at bin $i$ for the $5000$ bins, and $M_i = \frac{1}{2}(P_i + Q_i)$ defines the pointwise mixture distribution:
+                </p>
+                <div style="background: rgba(10, 15, 30, 0.6); padding: 0.75rem; border-radius: 6px; text-align: center; margin-bottom: 0.75rem; border: 1px solid rgba(255,255,255,0.05); font-family: monospace; overflow-x: auto; font-size: clamp(0.7rem, 2.5vw, 0.9rem);">
+                    $$\text{JSD}(P,Q)=\frac{1}{2}\sum_{i=1}^{B}P_i\ln\frac{P_i}{M_i}+\frac{1}{2}\sum_{i=1}^{B}Q_i\ln\frac{Q_i}{M_i}$$
+                </div>
+                <p style="margin: 0;">
+                    The JSD metric ranges from $[0, \ln(2) \approx 0.693]$. A JSD $< 0.01$ means the predicted shape matches the ground truth exceptionally well. Values $\ge 0.1$ indicate a poor match.
                 </p>
             </section>
 
             <section style="background: rgba(255, 255, 255, 0.03); border-left: 3px solid #ff0055; padding: 0.75rem 1rem; border-radius: 0 6px 6px 0;">
-                <h3 style="color: #ff0055; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
-                    2. The tmQMg* Dataset
+                <h3 style="color: #ff0055; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; letter-spacing: 0.05em;">
+                    Interpreting the neural visualizer
+                </h3>
+                <p style="margin: 0 0 0.75rem 0;">
+                    The plots show wavelength ($\lambda$, in nm) on the horizontal axis and absorption strength on the vertical axis. Hover over any spectrum line to see the exact wavelength, intensity or probability density, and the JSD metric relative to the ground truth. You can view predictions in two modes:
+                </p>
+                <ul style="margin: 0; padding-left: 1.2rem; color: #cbd5e1;">
+                    <li style="margin-bottom: 0.5rem;"><strong>Intensity:</strong> Plots the absolute magnitude of $\mathcal{I}(x)$ driven by oscillator strengths ($f_k$). This shows the raw energy absorption capacity.</li>
+                    <li><strong>Shape (PDF):</strong> $L_1$-normalizes the curve area so $\int \mathcal{I}(x)dx=1$. In photocatalysis screening, pinpointing the exact location of the peaks is more important than matching the raw intensity, because the peak wavelengths dictate whether a compound can successfully harvest specific bands of solar radiation.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; letter-spacing: 0.05em;">
+                    Navigating the database
                 </h3>
                 <p style="margin: 0;">
-                    This framework represents the <strong>first-ever evaluation</strong> of the newly curated <em>tmQMg*</em> benchmark dataset. Models were trained on <strong>74,273 mononuclear transition metal complexes (TMCs)</strong>. We use <strong>gas-phase targets</strong> to capture true geometric structure-property interactions, avoiding heuristic solvent approximations. An isomer-aware split guarantees genuine generalization, and records with anomalies over ~1300 nm are filtered out.
+                    You can explore a database containing over 2,000 molecules from the unseen test set. Use the search function to query the collection by chemical formula or Cambridge Structural Database (CSD) <a onclick="document.getElementById('ref-2').scrollIntoView({behavior: 'smooth'})" style="cursor: pointer; color: #00f0ff; font-weight: 600;">[2]</a> identifier. Alternatively, browse through the list sequentially or use the dice button to select a random compound. The main dashboard displays the active molecule's chemical formula and CSD code at the top, accompanied by an interactive 3D visualization of its atomic structure below the spectrum plots.
                 </p>
             </section>
 
             <section>
-                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
-                    3. Spectral Reconstruction
-                </h3>
-                <p style="margin: 0 0 0.75rem 0;">
-                    The networks compute 20 regression tasks: 10 predicting vertical excitation energies ($E_k$ in eV) via $E_k\approx1239.84/\lambda_k$, and 10 predicting log-scaled oscillator strengths ($\log_{10}f_k$). Predicted states are mapped to a 5000-bin grid ($x\in[0,12]$ eV) using Gaussian broadening ($\sigma=0.25$ eV):
-                </p>
-                <div style="background: rgba(10, 15, 30, 0.6); padding: 0.75rem; border-radius: 6px; text-align: center; margin-bottom: 0.75rem; border: 1px solid rgba(255,255,255,0.05); font-family: monospace; overflow-x: auto; font-size: clamp(0.7rem, 2.5vw, 0.9rem);">
-                    $$\mathcal{I}(E,f,x)=\sum_{k=1}^{10}f_k\exp\left(-\frac{1}{2}\left(\frac{x-E_k}{\sigma}\right)^2\right)$$
-                </div>
-                <p style="margin: 0 0 0.75rem 0;">
-                    The profile is bounded ($\tau=10^{-8}$) and $L_1$-normalized. Curve alignment is quantified using the Jensen-Shannon Divergence (JSD):
-                </p>
-                <div style="background: rgba(10, 15, 30, 0.6); padding: 0.75rem; border-radius: 6px; text-align: center; border: 1px solid rgba(255,255,255,0.05); font-family: monospace; overflow-x: auto; font-size: clamp(0.7rem, 2.5vw, 0.9rem);">
-                    $$\text{JSD}(P,Q)=\frac{1}{2}\sum_{i=1}^{B}P_i\ln\frac{P_i}{M_i}+\frac{1}{2}\sum_{i=1}^{B}Q_i\ln\frac{Q_i}{M_i}$$
-                </div>
-            </section>
-
-            <section>
-                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
-                    4. Photocatalytic Screening
+                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; letter-spacing: 0.05em;">
+                    Screening virtual libraries
                 </h3>
                 <p style="margin: 0;">
-                    SpectoChem acts as a high-throughput filter to isolate catalysts for solar-driven CO2 reduction. It automatically flags compounds meeting two constraints: strong absorption in the peak solar flux ($\lambda\in[350,650]$ nm) and an active transition magnitude ($f>0.01$).
+                    This demo benchmarks models against known complexes. However, because the neural networks rely solely on atomic coordinates, they support zero-shot inference. This architecture makes it possible to upload standard <span style="font-family: monospace; color: #a5b4fc;">.sdf</span> or <span style="font-family: monospace; color: #a5b4fc;">.xyz</span> files to instantly predict spectra for novel compounds, bypassing the need for laboratory synthesis and quantum computations.
                 </p>
             </section>
 
-            <section style="border-top: 1px solid rgba(0, 240, 255, 0.15); padding-top: 1.25rem;">
-                <h3 style="color: #00f0ff; font-size: 1rem; margin-top: 0; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">
-                    5. Practical Utility for Chemists
-                </h3>
-                <p style="margin: 0;">
-                    This tool enables researchers to rapidly screen virtual libraries without costly laboratory synthesis. Using the interactive visualizer, chemists can explore 3D TMC geometries, analyze their predicted spectra in real-time, and cross-reference JSD metrics to build instant intuition for how atomic structure dictates optical properties.
-                </p>
+            <section style="border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 1.25rem; font-size: 0.75rem; color: #94a3b8; line-height: 1.4;">
+                <h3 style="color: #cbd5e1; font-size: 0.85rem; margin-top: 0; margin-bottom: 0.5rem; letter-spacing: 0.05em; text-transform: uppercase;">References</h3>
+                <ul style="margin: 0; padding-left: 0; list-style: none;">
+                    <li style="margin-bottom: 0.4rem; padding-left: 1.5rem; text-indent: -1.5rem;" id="ref-1">
+                        [1] Burke, K., Werschnik, J., & Gross, E. K. U. (2005). Time-dependent density functional theory: Past, present, and future. <em>The Journal of Chemical Physics</em>, 123(6).
+                    </li>
+                    <li style="margin-bottom: 0.4rem; padding-left: 1.5rem; text-indent: -1.5rem;" id="ref-2">
+                        [2] Groom, C. R., Bruno, I. J., Lightfoot, M. P., & Ward, S. C. (2016). The Cambridge Structural Database. <em>Acta Crystallographica Section B Structural Science, Crystal Engineering and Materials</em>, 72(2), 171–179.
+                    </li>
+                    <li style="margin-bottom: 0.4rem; padding-left: 1.5rem; text-indent: -1.5rem;" id="ref-3">
+                        [3] Hu, W. et al. (2019). Strategies for Pre-training Graph Neural Networks. <em>arXiv:1905.12265</em>.
+                    </li>
+                    <li style="margin-bottom: 0.4rem; padding-left: 1.5rem; text-indent: -1.5rem;" id="ref-4">
+                        [4] Kipf, T. N., & Welling, M. (2016). Semi-Supervised Classification with Graph Convolutional Networks. <em>arXiv:1609.02907</em>.
+                    </li>
+                    <li style="margin-bottom: 0.4rem; padding-left: 1.5rem; text-indent: -1.5rem;" id="ref-5">
+                        [5] Kneiding, H., & Balcells, D. (2025). tmQMg* Data Set: Excited State Properties of 74k Transition Metal Complexes. <em>Journal of Chemical Information and Modeling</em>, 65(21), 11766–11777.
+                    </li>
+                    <li style="margin-bottom: 0.4rem; padding-left: 1.5rem; text-indent: -1.5rem;" id="ref-6">
+                        [6] Lin, J. (1991). Divergence measures based on the Shannon entropy. <em>IEEE Transactions on Information Theory</em>, 37(1), 145–151.
+                    </li>
+                    <li style="margin-bottom: 0.4rem; padding-left: 1.5rem; text-indent: -1.5rem;" id="ref-7">
+                        [7] Schütt, K. et al. (2017). SchNet: A continuous-filter convolutional neural network for modeling quantum interactions. <em>Advances in Neural Information Processing Systems</em>, 30.
+                    </li>
+                    <li style="margin-bottom: 0.4rem; padding-left: 1.5rem; text-indent: -1.5rem;" id="ref-8">
+                        [8] Veličković, P. et al. (2017). Graph Attention Networks. <em>arXiv:1710.10903</em>.
+                    </li>
+                </ul>
             </section>
 
         </div>
     </div>
 
     <script src="script.js"></script>
+    </div>
 </body>
 </html>
