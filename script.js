@@ -10,7 +10,7 @@ let activeMoleculeId = null;
 
 let currentFilteredData = []; 
 let currentRenderedCount = 0;
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 20;
 
 let mouseX = -1;
 let mouseY = -1;
@@ -590,6 +590,9 @@ function startSpectrumAnimation() {
     }
     
     
+    const isMobile = window.matchMedia("(max-width: 768px)").matches || 
+                     window.matchMedia("(max-width: 850px) and (orientation: landscape)").matches;
+
     const wobbleConfig = {
         throttleFrames: 2,   
         pixelStep: 1,        
@@ -600,7 +603,9 @@ function startSpectrumAnimation() {
         fadeRange: 0.02      
     };
 
-    
+    if (!isMobile) {
+        wobbleConfig.amplitude *= 2
+    }
     
     let frameCounter = 0;
     let cachedTime = 0;
@@ -609,6 +614,7 @@ function startSpectrumAnimation() {
     const ctx = canvas.getContext('2d');
     const points = 5000; 
     let time = 0;
+    let lastTimestamp = null;
 
     function draw(timestamp) {
         
@@ -627,14 +633,24 @@ function startSpectrumAnimation() {
         let easeY = 1 - Math.pow(1 - revealProgress, 3); 
         let easeX = 1 - Math.pow(1 - revealProgress, 4); 
 
-        const lerp = (start, end, amt) => (1 - amt) * start + amt * end;
+        if (!lastTimestamp) lastTimestamp = timestamp;
         
+        let dt = timestamp - lastTimestamp;
+        lastTimestamp = timestamp;
+
+        
+        if (dt > 100) dt = 16.6;
+
         spectraData.gt.targetScale = isPdfMode ? (1.0 / spectraData.gt.max) : (1.0 / overallMax);
         spectraData.schnet.targetScale = isPdfMode ? (1.0 / spectraData.schnet.max) : (1.0 / overallMax);
         spectraData.gat.targetScale = isPdfMode ? (1.0 / spectraData.gat.max) : (1.0 / overallMax);
 
+        const speedFactor = 0.075; 
+        const interpolationValue = 1 - Math.exp(-speedFactor * (dt / 16.66));
+
         ['gt', 'schnet', 'gat'].forEach(key => {
-            spectraData[key].currentScale = lerp(spectraData[key].currentScale, spectraData[key].targetScale, 0.11);
+            spectraData[key].currentScale = spectraData[key].currentScale + 
+                (spectraData[key].targetScale - spectraData[key].currentScale) * interpolationValue;
         });
 
         const graphHeight = height - 20;
@@ -705,11 +721,8 @@ function startSpectrumAnimation() {
             if (activeFocus !== -1 && activeFocus !== key) lineOpacity *= 0.3; 
             if (activeFocus === key) lineOpacity = 1.0; 
 
-            const isMobile = window.matchMedia("(max-width: 768px)").matches || 
-                            window.matchMedia("(max-width: 850px) and (orientation: landscape)").matches;
 
             const glowOpacityModifier = isMobile ? 0.4 : 0.5; 
-            const blurRadius = isMobile ? '10px' : '13px'; 
 
             let lineGradient = ctx.createLinearGradient(0, 0, width, 0);
             lineGradient.addColorStop(0, hexToRgba(baseColor, 0)); 
@@ -772,13 +785,13 @@ function startSpectrumAnimation() {
             ctx.strokeStyle = glowGradient;
             
             if (isMobile) {
-                ctx.lineWidth = 12;
+                ctx.lineWidth = 8;
                 ctx.globalAlpha = 0.3;
                 ctx.lineJoin = 'round';
                 ctx.stroke();
             } else {
-                ctx.lineWidth = 16; 
-                ctx.filter = `blur(${blurRadius})`;
+                ctx.lineWidth = 24; 
+                ctx.globalAlpha = 0.3;
                 ctx.lineJoin = 'round';
                 ctx.stroke();
             }
